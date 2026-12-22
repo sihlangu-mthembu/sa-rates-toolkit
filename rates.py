@@ -34,7 +34,7 @@ class ZeroCurve:
         """Linearly interpolated zero rate; flat beyond the ends. Accepts scalars or arrays."""
         return np.interp(t, self.tenors, self.zeros)
 
-    def df(self, t: np.ndarray | int) -> np.ndarray | float:
+    def df(self, t: np.ndarray | float | int) -> np.ndarray | float:
         t = np.asarray(t, dtype=float)
         if np.any(t < 0):
             raise ValueError("discount factor tenor t must be non-negative")
