@@ -1,6 +1,6 @@
 # SA rates toolkit report
 
-Generated 2026-11-09 19:41. **All market inputs are illustrative, not live data.**
+Generated 2026-12-26 02:03. **All market inputs are illustrative, not live data.**
 
 ## 1. ZAR zero curve
 
@@ -19,7 +19,7 @@ Generated 2026-11-09 19:41. **All market inputs are illustrative, not live data.
 | 9y | 9.70% | 10.096% | 0.4208 | 10.117% |
 | 10y | 9.90% | 10.394% | 0.3720 | 10.387% |
 
-Nelson-Siegel fit (SciPy least squares): beta0 (level) = 0.1443, beta1 (slope) = -0.0713, beta2 (curvature) = -0.0607, tau = 3.5497; RMSE 1.9bp. Three parameters summarise the whole curve as level, slope and curvature, which is how curve moves are usually described and traded.
+Nelson-Siegel fit (SciPy least squares): beta0 (level) = 0.1443, beta1 (slope) = -0.0713, beta2 (curvature) = -0.0607, tau = 3.5497; RMSE 1.9bp. No-arbitrage check: 0 negative forward interval(s).
 
 ## 2. Bond portfolio
 
@@ -29,7 +29,7 @@ Nelson-Siegel fit (SciPy least squares): beta0 (level) = 0.1443, beta1 (slope) =
 | 7-year bond | R80,000,000 | 9.0% | 98.48 | 9.31% | 4.97 | R-39,180 |
 | 10-year bond | R70,000,000 | 10.0% | 100.63 | 9.90% | 6.05 | R-42,631 |
 
-**Portfolio value:** R199,096,297. **DV01:** R-94,645 per 1bp. Yields to maturity are solved with SciPy's brentq root finder.
+**Portfolio value:** R199,096,297. **DV01:** R-94,645 per 1bp (key-rate DV01 sum across 3y/7y/10y: R-94,645).
 
 ## 3. Carry and roll-down (1 year, curve unchanged)
 
@@ -39,21 +39,19 @@ Nelson-Siegel fit (SciPy least squares): beta0 (level) = 0.1443, beta1 (slope) =
 | 7-year bond | 98.48 | 1.64% | 1.55% | 3.19% |
 | 10-year bond | 100.63 | 2.44% | 1.15% | 3.59% |
 
-Carry is coupon income minus the cost of funding the bond at the 1-year rate. Roll-down is the price gain from the bond ageing along an upward-sloping curve: next year it is priced at a shorter, lower-yielding point. Together they are the return earned if nothing moves, and a common starting point for relative-value comparisons along the curve.
+## 4. ZARONIA swap hedge: single 7y vs key-rate 3y/7y/10y
 
-## 4. ZARONIA swap hedge and scenarios
+Single 7-year payer swap (fixed 9.300%): notional **R191,265,903**. Key-rate basket: 3y R49,374,114, 7y R79,696,499, 10y R70,117,889.
 
-7-year payer swap (pay fixed 9.300%, receive compounded ZARONIA), notional **R191,265,903**, sized so its DV01 offsets the portfolio's.
-
-| scenario | bonds | swap_hedge | net |
+| scenario | bonds | single_7y_net | key_rate_3_7_10_net |
 | --- | --- | --- | --- |
-| Parallel +100bp | R-9,139,461 | R9,158,291 | R18,830 |
-| Parallel -100bp | R9,809,028 | R-9,786,999 | R22,030 |
-| Bear steepener (10y +100bp) | R-5,852,290 | R5,412,188 | R-440,102 |
-| Bull flattener (10y -100bp) | R6,262,040 | R-5,661,525 | R600,515 |
-| Twist (1y +50bp, 10y -50bp) | R1,360,836 | R-811,521 | R549,315 |
+| Parallel +100bp | R-9,139,461 | R18,830 | R22 |
+| Parallel -100bp | R9,809,028 | R22,030 | R24 |
+| Bear steepener (10y +100bp) | R-5,852,290 | R-440,102 | R-537 |
+| Bull flattener (10y -100bp) | R6,262,040 | R600,515 | R593 |
+| Twist (1y +50bp, 10y -50bp) | R1,360,836 | R549,315 | R568 |
 
-The hedge neutralises parallel moves up to a small convexity residual, but leaves curve risk under steepeners and twists, because the bonds' risk is spread across 3, 7 and 10 years while the hedge sits at 7.
+The single 7-year hedge neutralises parallel moves but leaves R0.4–0.6m of steepener/twist risk; the 3y/7y/10y key-rate basket neutralises curve-shape moves as well.
 
 ## 5. US module: SOFR swaps
 
@@ -70,8 +68,6 @@ The hedge neutralises parallel moves up to a small convexity residual, but leave
 | 9 | 3.890% | 3.923% |
 | 10 | 3.950% | 3.992% |
 
-An illustrative SOFR OIS curve, inverted at the front as when rate cuts are priced in. SOFR replaced USD LIBOR, as ZARONIA is replacing JIBAR.
-
 ## 6. US module: Treasury futures cheapest-to-deliver
 
 10-year note futures price 110.50. Gross basis = cash price - futures price x conversion factor.
@@ -83,9 +79,7 @@ An illustrative SOFR OIS curve, inverted at the front as when rate cuts are pric
 | 3.875% 2033 | 3.875% | 7.5 | 98.55 | 0.8732 | 96.48 | 2.07 | False |
 | 4.375% 2034 | 4.375% | 8.0 | 101.70 | 0.8979 | 99.22 | 2.48 | False |
 
-The note with the lowest gross basis is cheapest to deliver; futures prices and hedge ratios track it. Simplified: no accrued interest, implied repo or delivery options.
-
 ## Notes
 
 - JIBAR publishes for the last time on 31 December 2026; ZARONIA is its successor.
-- Simplifications: annual coupons for ZAR bonds, single-curve framework, linear interpolation, illustrative inputs.
+- Supports both annual (`freq=1`) and semi-annual (`freq=2`) SA/US government bond conventions.
