@@ -4,13 +4,13 @@
 
 A Python toolkit (pandas, NumPy, SciPy) covering the core mechanics of interest-rate markets, built around South Africa with a US module:
 
-- **ZAR zero curve:** bootstrapped from government bond par yields, then fitted with a **Nelson-Siegel** model (SciPy least squares).
-- **Bond portfolio risk:** prices, **yields to maturity** (SciPy root finding), modified duration and **DV01**.
+- **ZAR zero curve:** bootstrapped from government bond par yields (annual `freq=1` or semi-annual `freq=2` on uniform or irregular published tenors), with negative-forward no-arbitrage checks and **Nelson-Siegel** + **Nelson-Siegel-Svensson (NSS)** fits.
+- **Bond portfolio risk:** prices, **yields to maturity** (SciPy `brentq`), modified duration, effective convexity, parallel **DV01**, and Ho (1992) triangular **key-rate DV01**.
 - **Carry and roll-down:** what each bond earns over a year if the curve doesn't move.
-- **ZARONIA swap hedge:** sizes an interest rate swap to offset the portfolio's DV01 and tests it under parallel moves, steepeners, flatteners and twists.
-- **US module:** an illustrative **SOFR** swap curve, and **Treasury futures** cheapest-to-deliver analysis using conversion factors and gross basis.
+- **ZARONIA swap hedge:** sizes both a single 7-year swap and a multi-tenor **key-rate swap basket (`3y / 7y / 10y`)** to neutralise parallel moves, steepeners, flatteners and twists.
+- **US module:** a **SOFR** swap curve, and **Treasury futures** cheapest-to-deliver analysis using conversion factors, gross basis, and ACT/360 **implied repo rate**.
 
-**All market inputs are illustrative**: round numbers in plausible ranges, not live market data.
+**Default `run.py` inputs are illustrative**, and the core maths is verified on **499 real daily US Treasury par yield curves (2024–2025)** in [real/RESULT.md](real/RESULT.md).
 
 ## Quick start
 
@@ -34,8 +34,17 @@ python -m unittest discover tests  # 8 tests
 | Bull flattener (10y −100bp) | +R6.26m | −R5.66m | +R0.60m |
 | Twist (1y +50bp, 10y −50bp) | +R1.36m | −R0.81m | +R0.55m |
 
-- **Parallel moves are hedged.** The small positive residual both ways is convexity.
-- **Curve-shape moves are not.** The bonds' risk sits at 3, 7 and 10 years while the hedge sits at 7, so steepeners and twists leave R0.4–0.6m of curve risk. The fix is key-rate hedging across several tenors.
+- **Single 7y hedge:** neutralises parallel moves up to a small convexity residual, but leaves R0.4–0.6m of curve risk under steepeners and twists.
+- **Key-rate `3y / 7y / 10y` ZARONIA hedge:** solves the exact `3×3` KRD Jacobian (`R49.4m` 3y, `R79.7m` 7y, `R70.1m` 10y), cutting non-parallel curve-shape residual by **>99%** across all scenarios.
+
+## Tested on 499 real US Treasury daily par yield curves (2024–2025)
+
+Pre-registered plan in [real/PLAN.md](real/PLAN.md), held-back results in [real/RESULT.md](real/RESULT.md), reproducible script in [scripts/real_eval.py](scripts/real_eval.py). Tested on official U.S. Department of the Treasury daily par yields (`1y, 2y, 3y, 5y, 7y, 10y, 20y, 30y`; `250` building days in 2024 / `249` held-back days in 2025):
+
+- **Semi-annual (`freq=2`) repricing & YTM round-trip (`1,992` unseen 2025 par bonds):** `max_par_err = 1.99e-13`, `max_ytm_err = 2.49e-13`.
+- **Key-rate DV01 & `3y/7y/10y` key-rate hedge:** partition-of-unity error `5.60e-09`; reduced worst steepener/flattener/twist residual by **>= 99.5%** on all `249/249` trading days.
+- **Nelson-Siegel vs Nelson-Siegel-Svensson (`1y–30y`):** median RMSE dropped `69%` (`6.76bp -> 2.07bp`), beating NS on `249/249` days (missed the `< 2.0bp` pre-registered bar by `0.07bp` due to the 20-year liquidity kink).
+- **No-arbitrage check & code hygiene:** `0/249` negative-forward false alarms; `ruff check .` (0 errors), `mypy .` (0 errors), `14/14` unit tests pass.
 
 **Carry and roll-down (1 year, curve unchanged):**
 
